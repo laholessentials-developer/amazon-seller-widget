@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amazon Seller Widget - Authorization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        
+        .logo {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 20px;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        
+        .status {
+            color: #666;
+            font-size: 16px;
+            margin-bottom: 30px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .success {
+            color: #10b981;
+            font-size: 60px;
+            margin: 20px 0;
+        }
+        
+        .error {
+            color: #ef4444;
+            font-size: 60px;
+            margin: 20px 0;
+        }
+        
+        .message {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-top: 20px;
+        }
+        
+        .code {
+            background: #f3f4f6;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #333;
+            margin: 20px 0;
+            word-break: break-all;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.2s;
+        }
+        
+        button:hover {
+            transform: scale(1.05);
+        }
+        
+        button:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">📊</div>
+        <h1 id="title">Authorizing...</h1>
+        <div class="status" id="status">Please wait while we complete your authorization</div>
+        <div class="spinner" id="spinner"></div>
+        <div id="content"></div>
+    </div>
+
+    <script>
+        // Parse URL parameters
+        function getUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            return {
+                code: params.get('code'),
+                state: params.get('state'),
+                error: params.get('error'),
+                error_description: params.get('error_description'),
+                selling_partner_id: params.get('selling_partner_id')
+            };
+        }
+
+        // Try to open the app with the authorization code
+        function openApp(params) {
+            // Construct deep link for iOS app
+            const appScheme = 'amazonsellerwidget://oauth/callback';
+            const deepLink = `${appScheme}?code=${params.code || ''}&state=${params.state || ''}&selling_partner_id=${params.selling_partner_id || ''}`;
+            
+            // Try to open the app
+            window.location.href = deepLink;
+            
+            // If app doesn't open within 2 seconds, show instructions
+            setTimeout(() => {
+                showAppNotInstalledMessage();
+            }, 2000);
+        }
+
+        function showSuccess(params) {
+            document.getElementById('spinner').style.display = 'none';
+            document.getElementById('title').textContent = 'Authorization Successful!';
+            document.getElementById('status').textContent = 'Redirecting you back to the app...';
+            
+            const contentDiv = document.getElementById('content');
+            contentDiv.innerHTML = `
+                <div class="success">✓</div>
+                <div class="message">
+                    You have successfully authorized Amazon Seller Dashboard Widget.
+                    <br><br>
+                    <strong>Returning to app...</strong>
+                </div>
+            `;
+            
+            // Try to open the app
+            setTimeout(() => {
+                openApp(params);
+            }, 1500);
+        }
+
+        function showError(error, description) {
+            document.getElementById('spinner').style.display = 'none';
+            document.getElementById('title').textContent = 'Authorization Failed';
+            document.getElementById('status').textContent = 'There was a problem with your authorization';
+            
+            const contentDiv = document.getElementById('content');
+            contentDiv.innerHTML = `
+                <div class="error">✗</div>
+                <div class="message">
+                    <strong>Error:</strong> ${error || 'Unknown error'}<br>
+                    ${description ? `<br>${description}` : ''}
+                    <br><br>
+                    Please try authorizing again from the app.
+                </div>
+                <button onclick="window.close()">Close</button>
+            `;
+        }
+
+        function showAppNotInstalledMessage() {
+            document.getElementById('title').textContent = 'App Not Found';
+            document.getElementById('status').textContent = '';
+            
+            const contentDiv = document.getElementById('content');
+            contentDiv.innerHTML = `
+                <div class="message">
+                    <strong>Amazon Seller Dashboard Widget is not installed</strong>
+                    <br><br>
+                    Please install the app from the App Store first, then try connecting your Amazon account again.
+                    <br><br>
+                    <button onclick="window.location.href='https://apps.apple.com'">
+                        Download from App Store
+                    </button>
+                </div>
+            `;
+        }
+
+        // Main execution
+        const params = getUrlParams();
+
+        if (params.error) {
+            showError(params.error, params.error_description);
+        } else if (params.code) {
+            showSuccess(params);
+        } else {
+            showError('no_code', 'No authorization code received from Amazon');
+        }
+    </script>
+</body>
+</html>
